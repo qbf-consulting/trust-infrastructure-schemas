@@ -10,4 +10,7 @@ if(unresolved.condition.state!=='unresolved'||unresolved.transition_basis.primar
 if(schema['x-tsmm-semantic-binding'].authorityTransfer!==false) throw new Error('semantic authority transferred');
 const forbidden=['peer_pressure','repetition','reputation','workflow_progression'];
 for(const f of forbidden) if(cats.has(f)) throw new Error('non-admissible resolution category '+f);
+const {spawnSync}=require('child_process');
+const chronology=spawnSync('python', ['tools/test_decision_resolution_chronology.py'], {stdio:'inherit'});
+if(chronology.error || chronology.status!==0) throw new Error('decision-resolution chronology check failed');
 console.log('Decision resolution evidence: PASS');
