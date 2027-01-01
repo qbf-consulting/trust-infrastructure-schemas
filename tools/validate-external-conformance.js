@@ -23,8 +23,36 @@ function expectedDisposition(requirements) {
   return 'PASS';
 }
 
+// This validator evaluates only the published TSMM core 2026.1/1.0.0
+// profile from TSMS 2026.3 (TSMM tag commit 746b7c7bdc2dd54bef03095289c057481f26c61b).
+// The portable schemas remain general; support for another profile or extension
+// requires an explicit authoritative profile binding, not trust in result flags.
+const coreIds = new Set([
+  'TSMM-CONF-AUTHORITY', 'TSMM-CONF-DELEGATION', 'TSMM-CONF-SCOPE',
+  'TSMM-CONF-CURRENT-STATE', 'TSMM-CONF-EVIDENCE'
+]);
+
+function profileErrors(value, result) {
+  const errors = [];
+  if (value.profile_id !== 'tsmm-external-conformance-core-2026.1' ||
+      value.profile_version !== '1.0.0') {
+    errors.push('unsupported TSMM external conformance profile or version');
+  }
+  const ids = new Set(value.requirements.map(r => r.id));
+  for (const id of coreIds) {
+    if (!ids.has(id)) errors.push(`missing core requirement: ${id}`);
+  }
+  for (const r of value.requirements) {
+    if (!coreIds.has(r.id)) errors.push(`unsupported requirement: ${r.id}`);
+    else if (result && r.required !== true) errors.push(`core requirement must be required: ${r.id}`);
+  }
+  return errors;
+}
+
 function validateDeclaration(value) {
   const errors = schemaErrors('conformance/external-conformance-profile-declaration.schema.json', value);
+  if (errors.length) return errors;
+  errors.push(...profileErrors(value, false));
   const ids = (value.requirements || []).map(r => r.id);
   if (new Set(ids).size !== ids.length) errors.push('$.requirements: requirement ids must be unique');
   for (const r of value.requirements || []) {
@@ -37,6 +65,8 @@ function validateDeclaration(value) {
 
 function validateResult(value) {
   const errors = schemaErrors('conformance/external-conformance-result.schema.json', value);
+  if (errors.length) return errors;
+  errors.push(...profileErrors(value, true));
   const ids = (value.requirements || []).map(r => r.id);
   if (new Set(ids).size !== ids.length) errors.push('$.requirements: requirement ids must be unique');
   if (!errors.length) {
@@ -68,6 +98,23 @@ function assertFixture(fixture) {
 
 function pressureTests() {
   const base = readJson('examples/conformance/result-pass.json');
+
+  const declaration = readJson('examples/conformance/profile-declaration-valid.json');
+  for (const [name, mutate] of [
+    ['omitted core', r => r.requirements.shift()],
+    ['unknown id', r => { r.requirements[0].id = 'TSMM-CONF-UNKNOWN'; }],
+    ['unknown profile', r => { r.profile_id = 'unknown-profile'; }],
+    ['unsupported version', r => { r.profile_version = '999.0.0'; }]
+  ]) {
+    for (const [record, validator] of [[base, validateResult], [declaration, validateDeclaration]]) {
+      const changed = structuredClone(record);
+      mutate(changed);
+      if (validator(changed).length === 0) throw new Error(`false success: ${name}`);
+    }
+  }
+  const optionalized = structuredClone(base);
+  optionalized.requirements[0].required = false;
+  if (validateResult(optionalized).length === 0) throw new Error('false success: optionalized core');
 
   const missingEvidence = structuredClone(base);
   missingEvidence.requirements[0].evidence = [];

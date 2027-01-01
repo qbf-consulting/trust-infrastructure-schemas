@@ -30,6 +30,22 @@ TSMM remains authoritative for semantic requirement identifiers and meanings. TI
 
 Consumers MUST treat unknown profile identifiers or unsupported profile versions as non-success. A future profile version is not presumed backward compatible merely because its JSON shape validates.
 
+The repository executable check (`npm run external-conformance:check`)
+supports the published TSMM core profile `tsmm-external-conformance-core-2026.1`
+version `1.0.0` only. It requires all five core IDs in a declaration or
+result and requires each core result entry to be mandatory. Unknown profile
+IDs, versions or requirement IDs are rejected by this check even when the
+portable schema accepts their shape. Optional extensions need a separately
+established authoritative binding before the executable check can evaluate
+them. In particular, removing an obligation or marking it optional cannot
+produce a validated `PASS`.
+
+Existing incomplete or unsupported declarations and results must be
+reassessed against the authoritative profile; do not repair a record simply
+by changing its disposition. Historical artifacts remain unchanged. This
+validation checks the bound contract and reported disposition, not the
+authenticity or sufficiency of external evidence references.
+
 ## First adopter
 
 The first pressure-test adopter is ARPA. ARPA's declaration is intentionally maintained in the ARPA repository so this programme proves that the contracts can be consumed outside the TSMS repositories.
